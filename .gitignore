@@ -1,0 +1,4 @@
+build/
+.arduinoIDE/
+main/Config.local.h
+*.local.h

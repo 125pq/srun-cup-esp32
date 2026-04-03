@@ -14,7 +14,6 @@
 
 static WiFiClientSecure gTls;
 
-static const char *kOperatorSuffixCandidates[] = {"", "xn", "cmcc", "cucc", "ctcc"};
 static String gDetectedAcId;
 static String gPortalCookie;
 static bool gWifiStatusMonitorEnabled = WIFI_STATUS_MONITOR_DEFAULT;
@@ -270,8 +269,6 @@ static bool prefetchPortalPage(const String &acId) {
 	String body;
 	String referer = String(SRUN_BASE) + "/srun_portal_pc?ac_id=" + acId + "&theme=pro";
 	String url = referer;
-	Serial.print("[prefetch] ");
-	Serial.println(url);
 	HTTPClient http;
 	http.setTimeout(8000);
 	http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
@@ -289,8 +286,6 @@ static bool prefetchPortalPage(const String &acId) {
 		int semi = cookie.indexOf(';');
 		gPortalCookie = semi > 0 ? cookie.substring(0, semi) : cookie;
 		gPortalCookie.trim();
-		Serial.print("[prefetch] cookie=");
-		Serial.println(gPortalCookie);
 	}
 	return code > 0;
 }
@@ -529,36 +524,10 @@ static String detectAcIdFromNetwork() {
 	return String();
 }
 
-static String buildLoginUsername(const String &operatorSuffix) {
+static String buildLoginUsername() {
 	String username = String(SRUN_USERNAME);
 	username.trim();
-	if (username.indexOf('@') >= 0) {
-		return username;
-	}
-
-	String suffix = operatorSuffix;
-	suffix.trim();
-	if (suffix.length() == 0) {
-		return username;
-	}
-	if (suffix[0] == '@') {
-		suffix.remove(0, 1);
-	}
-	if (suffix.length() == 0) {
-		return username;
-	}
-	return username + "@" + suffix;
-}
-
-static String resolveOperatorSuffix(size_t attemptIndex) {
-	String configured = String(SRUN_OPERATOR_SUFFIX);
-	configured.trim();
-	configured.toLowerCase();
-	if (configured != "auto") {
-		return configured;
-	}
-	const size_t n = sizeof(kOperatorSuffixCandidates) / sizeof(kOperatorSuffixCandidates[0]);
-	return String(kOperatorSuffixCandidates[attemptIndex % n]);
+	return username;
 }
 
 static bool getChallenge(String &tokenOut, String &ipOut, String &serverTimeOut, const String &loginUsername, const String &timeParam) {
@@ -576,8 +545,6 @@ static bool getChallenge(String &tokenOut, String &ipOut, String &serverTimeOut,
 		Serial.println("[challenge] HTTP failed");
 		return false;
 	}
-	Serial.println("[challenge] response:");
-	Serial.println(body);
 
 	String json;
 	if (!parseJSONP(body, json)) {
@@ -592,10 +559,6 @@ static bool getChallenge(String &tokenOut, String &ipOut, String &serverTimeOut,
 
 	serverTimeOut = "";
 	extractJsonNumberField(json, "st", serverTimeOut);
-	if (SRUN_DEBUG_PARAMS) {
-		Serial.print("[challenge] st=");
-		Serial.println(serverTimeOut);
-	}
 
 	if (ipParam.length() > 0) {
 		ipOut = ipParam;
@@ -626,15 +589,6 @@ static bool doLogin(const String &token, const String &ip, const String &acId, c
 							 token + ip + token + n + token + type + token + info;
 	String chksum = sha1Hex(chksumSrc);
 
-	if (SRUN_DEBUG_PARAMS) {
-		Serial.println("[debug] infoJson:");
-		Serial.println(infoJson);
-		Serial.println("[debug] info:");
-		Serial.println(info);
-		Serial.println("[debug] chksum:");
-		Serial.println(chksum);
-	}
-
 	String cb = "sdu";
 	String referer = String(SRUN_BASE) + "/srun_portal_pc?ac_id=" + acId + "&theme=pro";
 
@@ -654,9 +608,7 @@ static bool doLogin(const String &token, const String &ip, const String &acId, c
 						"&chksum=" + chksum +
 						"&_=" + timeParam;
 
-	Serial.println("[login] request URL:");
-	Serial.println(loginUrl);
-	Serial.print("[login] trying ac_id=");
+	Serial.print("[login] authenticating, ac_id=");
 	Serial.println(acId);
 
 	String body;
@@ -664,9 +616,6 @@ static bool doLogin(const String &token, const String &ip, const String &acId, c
 		Serial.println("[login] HTTP failed");
 		return false;
 	}
-
-	Serial.println("[login] response:");
-	Serial.println(body);
 
 	String json;
 	if (!parseJSONP(body, json)) {
@@ -692,46 +641,6 @@ static bool doLogin(const String &token, const String &ip, const String &acId, c
 	return json.indexOf("\"res\":\"ok\"") >= 0 || json.indexOf("\"suc_msg\"") >= 0;
 }
 
-static bool probeInternetByDNS(IPAddress &ipOut) {
-	ipOut = IPAddress();
-	return WiFi.hostByName("www.baidu.com", ipOut) == 1;
-}
-
-static bool probeInternetByHTTP204(int &codeOut) {
-	codeOut = -1;
-	WiFiClient client;
-	HTTPClient http;
-	http.setTimeout(8000);
-	http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-	if (!http.begin(client, "http://connectivitycheck.gstatic.com/generate_204")) {
-		return false;
-	}
-	http.addHeader("User-Agent", "Mozilla/5.0");
-	codeOut = http.GET();
-	http.end();
-	return codeOut == 204;
-}
-
-static void runPostLoginProbe() {
-	Serial.println("[probe] running post-login reachability checks...");
-
-	IPAddress dnsIp;
-	if (probeInternetByDNS(dnsIp)) {
-		Serial.print("[probe] DNS resolve ok: www.baidu.com -> ");
-		Serial.println(dnsIp);
-	} else {
-		Serial.println("[probe] DNS resolve failed");
-	}
-
-	int code = -1;
-	if (probeInternetByHTTP204(code)) {
-		Serial.println("[probe] HTTP204 check ok (internet reachable)");
-	} else {
-		Serial.print("[probe] HTTP204 check failed, code=");
-		Serial.println(code);
-	}
-}
-
 void setup() {
 	Serial.begin(115200);
 	delay(500);
@@ -751,16 +660,15 @@ void setup() {
 	Serial.println(gDetectedAcId);
 	prefetchPortalPage(gDetectedAcId);
 
-	const int maxAttempts = 5;
+	const int maxAttempts = 3;
+	String loginUsername = buildLoginUsername();
+	String acId = gDetectedAcId.length() > 0 ? gDetectedAcId : String(SRUN_AC_ID);
 	for (int i = 0; i < maxAttempts; i++) {
 		Serial.printf("\n=== Srun attempt %d/%d ===\n", i + 1, maxAttempts);
 		String timeParam = String((uint32_t)max(1L, (long)(time(nullptr) - 2)));
 		if (timeParam == "1") {
 			timeParam = String(millis() / 1000);
 		}
-		String selectedSuffix = resolveOperatorSuffix(static_cast<size_t>(i));
-		String loginUsername = buildLoginUsername(selectedSuffix);
-		String acId = gDetectedAcId.length() > 0 ? gDetectedAcId : String(SRUN_AC_ID);
 		Serial.print("[login] username=");
 		Serial.println(loginUsername);
 		Serial.print("[login] ac_id=");
@@ -787,11 +695,10 @@ void setup() {
 		if (doLogin(token, clientIp, acId, loginUsername, timeParam)) {
 			Serial.print("[login] success with username=");
 			Serial.println(loginUsername);
-			runPostLoginProbe();
 			return;
 		}
 
-		Serial.println("[login] failed, retrying next candidate...");
+		Serial.println("[login] failed, retrying...");
 		delay(1000);
 	}
 

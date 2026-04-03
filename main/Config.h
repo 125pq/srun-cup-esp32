@@ -12,10 +12,6 @@
 #define SRUN_PASSWORD "YOUR_PASSWORD"
 #endif
 
-#ifndef SRUN_OPERATOR_SUFFIX
-#define SRUN_OPERATOR_SUFFIX "auto"
-#endif
-
 #ifndef SRUN_AC_ID
 #define SRUN_AC_ID "1"
 #endif
@@ -40,7 +36,3 @@ static const size_t WIFI_SSID_CANDIDATE_COUNT = sizeof(WIFI_SSID_CANDIDATES) / s
 
 static const bool WIFI_STATUS_MONITOR_DEFAULT = true;
 static const uint32_t WIFI_STATUS_PRINT_INTERVAL_MS = 5000;
-
-#ifndef SRUN_DEBUG_PARAMS
-#define SRUN_DEBUG_PARAMS 1
-#endif

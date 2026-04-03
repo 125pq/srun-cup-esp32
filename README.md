@@ -8,7 +8,6 @@ Arduino ESP32 project for CUP campus network login using the Srun portal.
 - Detects or uses the configured `ac_id`
 - Performs Srun challenge/login with the ESP32
 - Prints Wi-Fi status over Serial for continuous monitoring
-- Probes DNS and HTTP connectivity after login
 
 ## Hardware and Tooling
 
@@ -25,8 +24,8 @@ If your board variant differs, change the FQBN in `flash-com4.ps1`.
 2. Replace the placeholder credentials:
    - `SRUN_USERNAME`
    - `SRUN_PASSWORD`
-3. Keep `SRUN_OPERATOR_SUFFIX = "auto"` unless you know the exact suffix.
-4. If your campus uses a different `ac_id`, change `SRUN_AC_ID`.
+3. If your campus uses a different `ac_id`, change `SRUN_AC_ID`.
+4. If your account already contains a suffix, put the full username in `SRUN_USERNAME`.
 
 ## Build and Flash
 
@@ -63,3 +62,4 @@ After upload, you can send these commands in Serial Monitor:
 - Credentials are stored only in `main/Config.h` and are not pushed by default unless you commit them.
 - The sketch uses `setInsecure()` for TLS compatibility on ESP32.
 - Login parameters are tuned for CUP's Srun portal and may need adjustment if the campus portal changes.
+- The sketch uses the username exactly as configured and does not auto-guess operator suffixes.

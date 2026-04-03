@@ -628,7 +628,7 @@ static bool doLogin(const String &token, const String &ip, const String &acId, c
 			return true;
 		}
 		if (error == "auth_info_error") {
-			Serial.println("[hint] auth_info_error: username/password/operator suffix may be wrong");
+			Serial.println("[hint] auth_info_error: username/password may be wrong");
 		}
 		if (error == "speed_limit_error") {
 			Serial.println("[hint] speed_limit_error: too many login attempts in short time");
